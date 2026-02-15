@@ -1,0 +1,465 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>NDX 0DTE Bull-Put Spread</title>
+<link href="https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=Barlow+Condensed:wght@300;400;600;700;900&family=Barlow:wght@300;400&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg:    #090d12;
+    --panel: #0d1520;
+    --border:#1a2d45;
+    --green: #00e5a0;
+    --amber: #f5a623;
+    --red:   #ff3b5c;
+    --blue:  #1e90ff;
+    --muted: #3a5068;
+    --text:  #c8dff0;
+    --dim:   #607d8b;
+    --mono:  'Share Tech Mono', monospace;
+    --cond:  'Barlow Condensed', sans-serif;
+    --body:  'Barlow', sans-serif;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    background: var(--bg); color: var(--text); font-family: var(--body);
+    min-height: 100vh; padding: 24px 16px 40px;
+    background-image:
+      radial-gradient(ellipse 80% 40% at 50% -10%, rgba(0,229,160,0.06) 0%, transparent 60%),
+      linear-gradient(180deg, #090d12 0%, #05080f 100%);
+  }
+
+  header { text-align: center; margin-bottom: 32px; }
+  .tag-line { font-family: var(--mono); font-size: 10px; letter-spacing: 4px; color: var(--green); text-transform: uppercase; margin-bottom: 8px; opacity: 0.8; }
+  h1 { font-family: var(--cond); font-weight: 900; font-size: clamp(28px,6vw,48px); letter-spacing: 2px; text-transform: uppercase; color: #fff; line-height: 1; }
+  h1 span { color: var(--green); }
+  .sub { font-family: var(--cond); font-weight: 300; font-size: 13px; letter-spacing: 5px; color: var(--dim); text-transform: uppercase; margin-top: 6px; }
+  .divider { width: 120px; height: 1px; background: linear-gradient(90deg, transparent, var(--green), transparent); margin: 16px auto 0; }
+
+  .main-grid { max-width: 980px; margin: 0 auto; display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+  @media (max-width: 640px) { .main-grid { grid-template-columns: 1fr; } }
+  .full-width { grid-column: 1 / -1; }
+
+  .panel { background: var(--panel); border: 1px solid var(--border); border-radius: 4px; padding: 20px 22px; position: relative; overflow: hidden; }
+  .panel::before { content: ''; position: absolute; top: 0; left: 0; right: 0; height: 2px; background: linear-gradient(90deg, transparent, var(--green), transparent); opacity: 0.4; }
+  .panel-title { font-family: var(--cond); font-weight: 600; font-size: 11px; letter-spacing: 4px; text-transform: uppercase; color: var(--dim); margin-bottom: 16px; display: flex; align-items: center; gap: 8px; }
+  .panel-title::after { content: ''; flex: 1; height: 1px; background: var(--border); }
+
+  .field { margin-bottom: 14px; }
+  label { display: block; font-family: var(--mono); font-size: 10px; letter-spacing: 2px; color: var(--dim); text-transform: uppercase; margin-bottom: 6px; }
+  input[type="number"] { width: 100%; background: rgba(0,0,0,0.4); border: 1px solid var(--border); border-radius: 3px; padding: 10px 14px; color: #fff; font-family: var(--mono); font-size: 16px; outline: none; transition: border-color 0.2s, box-shadow 0.2s; -moz-appearance: textfield; }
+  input[type="number"]::-webkit-outer-spin-button, input[type="number"]::-webkit-inner-spin-button { -webkit-appearance: none; }
+  input[type="number"]:focus { border-color: var(--green); box-shadow: 0 0 0 2px rgba(0,229,160,0.12); }
+  input[type="number"]::placeholder { color: var(--muted); }
+
+  .spread-row { display: flex; justify-content: space-between; align-items: baseline; padding: 8px 0; border-bottom: 1px solid rgba(26,45,69,0.6); }
+  .spread-row:last-child { border-bottom: none; }
+  .spread-label { font-family: var(--mono); font-size: 10px; letter-spacing: 1px; color: var(--dim); text-transform: uppercase; }
+  .spread-value { font-family: var(--mono); font-size: 15px; color: var(--text); font-weight: bold; }
+  .spread-value.green { color: var(--green); }
+  .spread-value.amber { color: var(--amber); }
+  .spread-value.red   { color: var(--red); }
+  .spread-value.blue  { color: var(--blue); }
+
+  /* ALARM CARDS — 2 columns */
+  .alarm-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+  @media (max-width: 600px) { .alarm-grid { grid-template-columns: 1fr; } }
+
+  .alarm-card { border-radius: 4px; padding: 20px 20px 16px; position: relative; overflow: hidden; }
+  .alarm-card.pre    { background: rgba(245,166,35,0.07); border: 1px solid rgba(245,166,35,0.28); }
+  .alarm-card.hard   { background: rgba(255,59,92,0.07);  border: 1px solid rgba(255,59,92,0.28); }
+  .alarm-card::before { content: ''; position: absolute; top: 0; left: 0; right: 0; height: 2px; }
+  .alarm-card.pre::before  { background: var(--amber); }
+  .alarm-card.hard::before { background: var(--red); }
+
+  .alarm-badge { font-family: var(--cond); font-weight: 700; font-size: 10px; letter-spacing: 3px; text-transform: uppercase; margin-bottom: 10px; }
+  .alarm-card.pre  .alarm-badge { color: var(--amber); }
+  .alarm-card.hard .alarm-badge { color: var(--red); }
+
+  .alarm-price { font-family: var(--mono); font-size: clamp(24px,5vw,34px); font-weight: bold; line-height: 1; }
+  .alarm-card.pre  .alarm-price { color: var(--amber); }
+  .alarm-card.hard .alarm-price { color: var(--red); }
+
+  .alarm-delta { font-family: var(--mono); font-size: 10px; margin-top: 5px; opacity: 0.75; }
+  .alarm-card.pre  .alarm-delta { color: var(--amber); }
+  .alarm-card.hard .alarm-delta { color: var(--red); }
+
+  .alarm-desc { font-family: var(--body); font-size: 11px; color: var(--dim); line-height: 1.55; margin-top: 10px; padding-top: 10px; border-top: 1px solid rgba(255,255,255,0.05); }
+
+  /* reaction time pill */
+  .reaction-pill {
+    display: inline-flex; align-items: center; gap: 6px;
+    margin-top: 10px; padding: 5px 10px; border-radius: 2px;
+    background: rgba(245,166,35,0.13); border: 1px solid rgba(245,166,35,0.3);
+    font-family: var(--mono); font-size: 10px; color: var(--amber); letter-spacing: 1px;
+  }
+  .reaction-pill .dot { width: 6px; height: 6px; border-radius: 50%; background: var(--amber); animation: blink 1.4s ease-in-out infinite; }
+  @keyframes blink { 0%,100%{opacity:1} 50%{opacity:0.25} }
+
+  /* RULE OF NO HESITATION */
+  .no-hesitation {
+    margin-top: 16px; padding: 14px 16px;
+    background: rgba(255,59,92,0.06);
+    border: 1px solid rgba(255,59,92,0.22);
+    border-left: 3px solid var(--red);
+    border-radius: 3px;
+  }
+  .no-hesitation .nh-title {
+    font-family: var(--cond); font-weight: 900; font-size: 12px;
+    letter-spacing: 3px; text-transform: uppercase; color: var(--red);
+    margin-bottom: 7px;
+  }
+  .no-hesitation .nh-text {
+    font-family: var(--body); font-size: 11.5px; color: var(--dim); line-height: 1.65;
+  }
+  .no-hesitation .nh-text strong { color: #e8c0c7; }
+
+  /* TV copy bar */
+  .tv-row { margin-top: 14px; padding: 10px 12px; background: rgba(0,0,0,0.25); border: 1px solid var(--border); border-radius: 3px; font-family: var(--mono); font-size: 10px; color: var(--dim); line-height: 2.2; }
+
+  /* ── P&L TABLE ── */
+  .loss-table { width: 100%; border-collapse: collapse; font-family: var(--mono); font-size: 12px; }
+
+  /* zone section headers */
+  .zone-header td {
+    font-family: var(--cond); font-size: 10px; letter-spacing: 3px;
+    text-transform: uppercase; padding: 10px 8px 4px;
+    border-bottom: 1px solid var(--border);
+  }
+  .zone-header.z-safe    td { color: var(--green); }
+  .zone-header.z-between td { color: var(--amber); border-bottom-color: rgba(245,166,35,0.3); }
+  .zone-header.z-deep    td { color: var(--red); }
+
+  .loss-table th { text-align: left; font-size: 9px; letter-spacing: 2px; color: var(--dim); text-transform: uppercase; padding: 5px 8px; border-bottom: 1px solid var(--border); }
+  .loss-table td { padding: 5px 8px; border-bottom: 1px solid rgba(26,45,69,0.3); }
+  .loss-table .ndx-col { color: var(--text); white-space: nowrap; }
+  .loss-table .loss-col { text-align: right; }
+  .loss-table .pct-col  { text-align: right; font-size: 10px; color: var(--dim); }
+
+  /* between-strikes rows get subtle bg */
+  .row-between { background: rgba(245,166,35,0.03); }
+  .row-alarm1  { background: rgba(245,166,35,0.09) !important; }
+  .row-alarm2  { background: rgba(255,59,92,0.09)  !important; }
+  .row-entry   { background: rgba(30,144,255,0.06) !important; }
+
+  .loss-summary { margin-top: 14px; padding: 12px 14px; border-radius: 3px; display: flex; justify-content: space-between; align-items: center; background: rgba(255,59,92,0.07); border: 1px solid rgba(255,59,92,0.2); }
+  .ls-label { font-family: var(--mono); font-size: 10px; color: var(--dim); letter-spacing: 1px; }
+  .ls-value  { font-family: var(--mono); font-size: 18px; font-weight: bold; }
+
+  .legend-row { margin-top: 8px; font-family: var(--mono); font-size: 9px; color: var(--muted); line-height: 2.0; }
+
+  .calc-btn { width: 100%; padding: 14px; background: var(--green); color: #000; border: none; border-radius: 3px; font-family: var(--cond); font-weight: 900; font-size: 14px; letter-spacing: 4px; text-transform: uppercase; cursor: pointer; transition: background 0.2s, transform 0.1s; margin-top: 6px; }
+  .calc-btn:hover { background: #00f7b0; }
+  .calc-btn:active { transform: scale(0.98); }
+  .reset-btn { background: none; border: 1px solid var(--border); color: var(--dim); border-radius: 3px; padding: 8px 16px; font-family: var(--mono); font-size: 10px; letter-spacing: 2px; cursor: pointer; transition: border-color 0.2s, color 0.2s; margin-top: 10px; width: 100%; text-transform: uppercase; }
+  .reset-btn:hover { border-color: var(--dim); color: var(--text); }
+
+  .placeholder { text-align: center; padding: 32px 16px; color: var(--muted); font-family: var(--mono); font-size: 11px; letter-spacing: 2px; }
+  .placeholder-icon { font-size: 28px; opacity: 0.3; display: block; margin-bottom: 10px; }
+
+  .info { display: inline-block; width: 14px; height: 14px; border: 1px solid var(--muted); border-radius: 50%; font-size: 9px; text-align: center; line-height: 13px; color: var(--muted); cursor: default; position: relative; }
+  .info:hover::after { content: attr(data-tip); position: absolute; left: 20px; top: -4px; background: #1a2d45; border: 1px solid var(--border); color: var(--text); font-family: var(--body); font-size: 11px; letter-spacing: 0; padding: 6px 10px; border-radius: 3px; white-space: nowrap; z-index: 10; }
+
+  .result-section { animation: fadeIn 0.35s ease; }
+  @keyframes fadeIn { from{opacity:0;transform:translateY(8px)} to{opacity:1;transform:translateY(0)} }
+
+  footer { text-align: center; margin-top: 32px; font-family: var(--mono); font-size: 9px; letter-spacing: 2px; color: var(--muted); opacity: 0.6; }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="tag-line">Options Strategy Calculator</div>
+  <h1>NDX <span>0DTE</span> Bull-Put Spread</h1>
+  <div class="sub">Credit Spread &middot; 3&sigma; Short Put &middot; 2-Stufen Alarm Manager</div>
+  <div class="divider"></div>
+</header>
+
+<div class="main-grid">
+
+  <div class="panel">
+    <div class="panel-title">Eingaben</div>
+    <div class="field">
+      <label>NDX Aktueller Preis <span class="info" data-tip="NDX-Kurs beim Trade-Einstieg">i</span></label>
+      <input type="number" id="ndxPrice" placeholder="z.B. 21500.00" step="0.01">
+    </div>
+    <div class="field">
+      <label>Short-Put Strike <span class="info" data-tip="3σ unter aktuellem NDX-Preis">i</span></label>
+      <input type="number" id="shortStrike" placeholder="z.B. 20850.00" step="0.01">
+    </div>
+    <div class="field">
+      <label>Erhaltener Credit (USD) <span class="info" data-tip="Netto-Prämie pro Punkt × 100">i</span></label>
+      <input type="number" id="credit" placeholder="z.B. 1.50" step="0.01" min="0">
+    </div>
+    <button class="calc-btn" onclick="calculate()">&#10230; Berechnen</button>
+    <button class="reset-btn" onclick="reset()">Reset</button>
+  </div>
+
+  <div class="panel">
+    <div class="panel-title">Spread-Struktur</div>
+    <div id="spreadContent" class="placeholder">
+      <span class="placeholder-icon">&#9672;</span>
+      Eingaben ausf&uuml;llen und<br>&bdquo;Berechnen&ldquo; klicken
+    </div>
+  </div>
+
+  <div class="panel full-width">
+    <div class="panel-title">TradingView Alarm-Level</div>
+    <div id="alarmContent" class="placeholder">
+      <span class="placeholder-icon">&#9889;</span>
+      Alarm-Level erscheinen nach der Berechnung
+    </div>
+  </div>
+
+  <div class="panel full-width">
+    <div class="panel-title">P&amp;L Szenario-Tabelle</div>
+    <div id="lossContent" class="placeholder">
+      <span class="placeholder-icon">&#9649;</span>
+      Szenario-Tabelle erscheint nach der Berechnung
+    </div>
+  </div>
+
+</div>
+
+<footer>NDX 0DTE &middot; Bull-Put-Credit-Spread &middot; Nur zu Informationszwecken &middot; Kein Anlageberatungsersatz</footer>
+
+<script>
+function fmt(n, dec) {
+  dec = (dec === undefined) ? 2 : dec;
+  return n.toLocaleString('de-DE', { minimumFractionDigits: dec, maximumFractionDigits: dec });
+}
+function fmtPct(n) {
+  var s = n >= 0 ? '+' : '';
+  return s + n.toFixed(1) + '%';
+}
+function calcPnL(ndx, ss, ls, credit) {
+  var sp = Math.max(0, ss - ndx);
+  var lp = Math.max(0, ls - ndx);
+  return (credit - sp + lp) * 100;
+}
+
+function calculate() {
+  var ndxPrice    = parseFloat(document.getElementById('ndxPrice').value);
+  var shortStrike = parseFloat(document.getElementById('shortStrike').value);
+  var credit      = parseFloat(document.getElementById('credit').value);
+  if (isNaN(ndxPrice) || isNaN(shortStrike) || isNaN(credit)) { alert('Bitte alle drei Felder ausf\u00fcllen.'); return; }
+  if (shortStrike >= ndxPrice) { alert('Short-Put Strike muss unter dem aktuellen NDX-Preis liegen.'); return; }
+  if (credit <= 0) { alert('Credit muss gr\u00f6\u00dfer als 0 sein.'); return; }
+
+  var longStrike = shortStrike - 50;
+  var creditUSD  = credit * 100;
+  var maxLossUSD = (50 - credit) * 100;
+  var breakeven  = shortStrike - credit;
+  var distToShort = ndxPrice - shortStrike;
+
+  // Alarm 1: 100 Pkt ÜBER Short-Strike (OTM, zeitbasiert, ~15-20 min Vorlauf)
+  var alarm1 = shortStrike + 100;
+  // Alarm 2: verlustbasiert −$250
+  var T2     = 250;
+  var alarm2 = shortStrike - credit - (T2 / 100);
+
+  var dist1 = ndxPrice - alarm1;
+  var dist2 = ndxPrice - alarm2;
+  var pnlA1 = calcPnL(alarm1, shortStrike, longStrike, credit);
+
+  renderSpread(ndxPrice, shortStrike, longStrike, credit, creditUSD, maxLossUSD, breakeven, distToShort, alarm1, alarm2);
+  renderAlarms(alarm1, alarm2, dist1, dist2, pnlA1, T2);
+  renderLossTable(shortStrike, longStrike, credit, ndxPrice, alarm1, alarm2);
+}
+
+/* ── SPREAD ── */
+function renderSpread(ndx, ss, ls, credit, credUSD, maxLoss, be, dist, a1, a2) {
+  var html = '<div class="result-section">'
+    + srow('NDX Einstieg',           fmt(ndx),            'blue')
+    + srow('Short-Put Strike',       fmt(ss),             '')
+    + srow('Long-Put Strike',        fmt(ls),             '')
+    + srow('Spread-Breite',          '50 Pkt',            '')
+    + srow('Abstand Short-Put',      fmt(dist, 1) + ' Pkt','green')
+    + srow('Erhaltener Credit',      '$' + fmt(credUSD),  'green')
+    + srow('Breakeven',              fmt(be, 2),          'amber')
+    + srow('Max. Verlust (1 Ktrkt)', '&minus;$' + fmt(maxLoss), 'red')
+    + srow('Voralarm (S1)',          fmt(a1),             'amber')
+    + srow('Hauptalarm (S2)',        fmt(a2),             'red')
+    + '</div>';
+  document.getElementById('spreadContent').innerHTML = html;
+}
+function srow(label, val, cls) {
+  return '<div class="spread-row"><span class="spread-label">' + label + '</span><span class="spread-value ' + cls + '">' + val + '</span></div>';
+}
+
+/* ── ALARMS ── */
+function renderAlarms(a1, a2, d1, d2, pnlA1, t2) {
+  var pnlColor = pnlA1 >= 0 ? 'var(--green)' : 'var(--amber)';
+  var pnlStr   = (pnlA1 >= 0 ? '+' : '-') + '$' + fmt(Math.abs(pnlA1));
+
+  var html = '<div class="result-section">'
+    + '<div class="alarm-grid">'
+
+    // ── VORALARM ──
+    + '<div class="alarm-card pre">'
+    + '<div class="alarm-badge">&#9888;&nbsp; Stufe 1 &middot; Voralarm</div>'
+    + '<div class="alarm-price">' + fmt(a1) + '</div>'
+    + '<div class="alarm-delta">&#9660; ' + fmt(d1, 1) + ' Pkt vom Einstieg</div>'
+    + '<div class="alarm-desc">'
+    + 'NDX liegt <strong style="color:var(--amber)">100 Punkte oberhalb des Short-Strikes</strong> &mdash; '
+    + 'Spread noch vollst&auml;ndig OTM und profitabel.<br>'
+    + 'P&amp;L bei Alarm: <strong style="color:' + pnlColor + '">' + pnlStr + '</strong><br><br>'
+    + 'Bei normalem Sell-off (0,3&ndash;0,5% / 10 min) verbleiben ca. '
+    + '<strong style="color:var(--amber)">15&ndash;20 Minuten</strong> bis zum Strike-Bruch. '
+    + 'Bei starkem Sell-off oder IV-Spike k\u00f6nnen es deutlich weniger sein.'
+    + '</div>'
+    + '<div class="reaction-pill"><span class="dot"></span>Reaktionszeit: ~15&ndash;20 min (normal) / &lt;5 min (Crash)</div>'
+    + '</div>'
+
+    // ── HAUPTALARM ──
+    + '<div class="alarm-card hard">'
+    + '<div class="alarm-badge">&#128308;&nbsp; Stufe 2 &middot; Hauptalarm</div>'
+    + '<div class="alarm-price">' + fmt(a2) + '</div>'
+    + '<div class="alarm-delta">&#9660; ' + fmt(d2, 1) + ' Pkt vom Einstieg</div>'
+    + '<div class="alarm-desc">'
+    + 'Short-Strike gebrochen &mdash; Spread <strong style="color:var(--red)">ITM</strong>.<br>'
+    + 'Theoretischer Verlust: <strong style="color:var(--red)">&minus;$' + fmt(t2) + '</strong> / Kontrakt.<br>'
+    + 'Bei IV-Spike ist der tats\u00e4chliche Exit-Preis h\u00f6her &mdash; sofortiges Schlie\u00dfen reduziert Slippage.'
+    + '</div>'
+    + '</div>'
+
+    + '</div>'
+
+    // ── NO HESITATION BOX ──
+    + '<div class="no-hesitation">'
+    + '<div class="nh-title">&#9888; Grundsatz: Keine Diskussion &mdash; Sofortiger Ausstieg</div>'
+    + '<div class="nh-text">'
+    + 'Wird der <strong>Hauptalarm (Stufe 2)</strong> ausgel\u00f6st, ist der Spread sofort und ohne Wenn und Aber zu schlie&szlig;en. '
+    + 'Kein Abwarten auf eine Erholung. Kein &bdquo;Mal sehen&ldquo;. Keine Diskussion.<br>'
+    + 'Bei 0DTE-Optionen in den letzten 3&ndash;3,5&nbsp;Stunden vor Marktschluss ist das Gamma maximal: '
+    + '<strong>jeder weitere Punkt Kursfall kostet progressiv mehr</strong>. '
+    + 'Eine verz\u00f6gerte Reaktion kann den Verlust in Sekunden vom kontrollierten Niveau zum <strong>vollen Maximalverlust</strong> eskalieren lassen. '
+    + 'Der Voralarm (Stufe 1) ist die letzte m\u00f6gliche Vorbereitung &mdash; ab Stufe 2 gilt nur noch: <strong>Position schlie\u00dfen.</strong>'
+    + '</div>'
+    + '</div>'
+
+    // ── TV COPY LINE ──
+    + '<div class="tv-row">'
+    + '&#8627; <strong>TradingView</strong> &middot; Index: NDX &middot; Condition: <em>Crossing Down</em><br>'
+    + '&nbsp;&nbsp;<span style="color:var(--amber)">&#9888; Alert 1 (Voralarm)</span>: '
+    + '<strong style="color:var(--amber)">' + fmt(a1) + '</strong>'
+    + '&nbsp;&nbsp;&middot;&nbsp;&nbsp;'
+    + '<span style="color:var(--red)">&#128308; Alert 2 (Hauptalarm)</span>: '
+    + '<strong style="color:var(--red)">' + fmt(a2) + '</strong>'
+    + '</div>'
+
+    + '</div>';
+
+  document.getElementById('alarmContent').innerHTML = html;
+}
+
+/* ── LOSS TABLE ── */
+function renderLossTable(ss, ls, credit, ndxEntry, a1, a2) {
+  var longStrike = ls;
+  var maxLossUSD = (50 - credit) * 100;
+
+  // helper
+  function makeRow(ndx, isBetween) {
+    var pnl = calcPnL(ndx, ss, ls, credit);
+    var pctMove = ((ndx - ndxEntry) / ndxEntry * 100);
+
+    var color;
+    if      (pnl <= -250) color = 'var(--red)';
+    else if (pnl <    0)  color = 'var(--amber)';
+    else                  color = 'var(--green)';
+
+    var pnlStr = '<span style="color:' + color + '">'
+               + (pnl >= 0 ? '+' : '-') + '$' + fmt(Math.abs(pnl))
+               + '</span>';
+
+    var rowClass = isBetween ? 'row-between' : '';
+    var flags = '';
+    var rowStyle = '';
+
+    if (Math.abs(ndx - a1) < 3)  { rowClass = 'row-alarm1'; flags += ' <span style="color:var(--amber);font-size:9px">&#9888; Voralarm</span>'; }
+    if (Math.abs(ndx - a2) < 3)  { rowClass = 'row-alarm2'; flags += ' <span style="color:var(--red);font-size:9px">&#128308; Hauptalarm</span>'; }
+    if (Math.abs(ndx - ndxEntry) < 3) { rowClass = 'row-entry'; flags += ' <span style="color:var(--blue);font-size:9px">&#8678; Einstieg</span>'; }
+
+    return '<tr class="' + rowClass + '">'
+      + '<td class="ndx-col">' + fmt(ndx, 2) + flags + '</td>'
+      + '<td class="loss-col">' + pnlStr + '</td>'
+      + '<td class="pct-col">' + fmtPct(pctMove) + '</td>'
+      + '</tr>';
+  }
+
+  var rows = '';
+
+  // ── ZONE 1: Über Short-Strike (grob, 50er Schritte, 3 Zeilen reichen) ──
+  rows += '<tr class="zone-header z-safe"><td colspan="3">&#9652; OTM &mdash; Spread vollst&auml;ndig profitabel</td></tr>';
+  var topStart = Math.round(ss + 150);
+  for (var n = topStart; n > ss; n -= 50) {
+    if (n > ndxEntry + 10) continue; // nur bis Einstieg+10
+    rows += makeRow(n, false);
+  }
+  // Einstieg-Zeile (falls nicht bereits getroffen)
+  if (ndxEntry > ss) rows += makeRow(ndxEntry, false);
+  // Voralarm-Zeile exakt
+  rows += makeRow(a1, false);
+  // Short-Strike selbst
+  rows += makeRow(ss, false);
+
+  // ── ZONE 2: Zwischen den Strikes (fein, 5er Schritte) ──
+  rows += '<tr class="zone-header z-between"><td colspan="3">&#9660; Zwischen Short-Put (' + fmt(ss,0) + ') und Long-Put (' + fmt(ls,0) + ') &mdash; Verlustzone</td></tr>';
+
+  // Hauptalarm-Zeile zuerst (liegt meist kurz unter SS)
+  var alarmInserted = false;
+  for (var m = ss - 5; m >= ls; m -= 5) {
+    // Hauptalarm-Zeile einstreuen wenn passend
+    if (!alarmInserted && a2 >= m && a2 < m + 5) {
+      rows += makeRow(a2, true);
+      alarmInserted = true;
+    }
+    rows += makeRow(m, true);
+  }
+  if (!alarmInserted) rows += makeRow(a2, true);
+
+  // Long-Strike selbst
+  rows += makeRow(ls, false);
+
+  // ── ZONE 3: Unter Long-Strike (grob, 25er Schritte, 3 Zeilen) ──
+  rows += '<tr class="zone-header z-deep"><td colspan="3">&#9660; Tief ITM &mdash; Max. Verlust erreicht</td></tr>';
+  rows += makeRow(ls - 25, false);
+  rows += makeRow(ls - 50, false);
+
+  var html = '<div class="result-section">'
+    + '<table class="loss-table"><thead><tr>'
+    + '<th>NDX Level</th>'
+    + '<th style="text-align:right">P&amp;L / Kontrakt</th>'
+    + '<th style="text-align:right">Move vs. Einstieg</th>'
+    + '</tr></thead><tbody>' + rows + '</tbody></table>'
+    + '<div class="loss-summary">'
+    + '<div><div class="ls-label">Max. Verlust (Spread voll ITM)</div>'
+    + '<div class="ls-value" style="color:var(--red)">-$' + fmt(maxLossUSD) + '</div></div>'
+    + '<div style="text-align:right"><div class="ls-label">Max. Gewinn (Spread OTM)</div>'
+    + '<div class="ls-value" style="color:var(--green)">+$' + fmt(credit * 100) + '</div></div>'
+    + '</div>'
+    + '<div class="legend-row">'
+    + '<span style="background:rgba(245,166,35,0.09);padding:2px 6px;border-radius:2px">&#9888; Voralarm (' + fmt(a1) + ')</span>'
+    + '&nbsp;&nbsp;'
+    + '<span style="background:rgba(255,59,92,0.09);padding:2px 6px;border-radius:2px">&#128308; Hauptalarm (' + fmt(a2) + ')</span>'
+    + '&nbsp;&nbsp;'
+    + '<span style="background:rgba(30,144,255,0.09);padding:2px 6px;border-radius:2px">&#8678; Einstieg (' + fmt(ndxEntry) + ')</span>'
+    + '</div>'
+    + '</div>';
+
+  document.getElementById('lossContent').innerHTML = html;
+}
+
+function reset() {
+  document.getElementById('ndxPrice').value    = '';
+  document.getElementById('shortStrike').value = '';
+  document.getElementById('credit').value      = '';
+  document.getElementById('spreadContent').innerHTML = '<div class="placeholder"><span class="placeholder-icon">\u25C8</span>Eingaben ausf\u00fcllen und<br>\u201eBerechnen\u201c klicken</div>';
+  document.getElementById('alarmContent').innerHTML  = '<div class="placeholder"><span class="placeholder-icon">\u26A1</span>Alarm-Level erscheinen nach der Berechnung</div>';
+  document.getElementById('lossContent').innerHTML   = '<div class="placeholder"><span class="placeholder-icon">\u25B1</span>Szenario-Tabelle erscheint nach der Berechnung</div>';
+}
+document.addEventListener('keydown', function(e) { if (e.key === 'Enter') calculate(); });
+</script>
+</body>
+</html>
